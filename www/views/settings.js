@@ -35,6 +35,50 @@ export async function mount(outlet) {
     toast("Limite ripassi aggiornato", "success");
   });
 
+
+  // --- Aggiornamenti (solo app Android, plugin nativo AppUpdate) ---
+  const appUpdate = window.Capacitor?.Plugins?.AppUpdate || null;
+  const updateSection = el("section", { class: "settings-section" },
+    el("h3", { text: "Aggiornamenti" }),
+  );
+  if (appUpdate) {
+    const versionLine = el("p", { class: "muted", text: "Versione attuale: …" });
+    const autoToggle = el("input", { type: "checkbox" });
+    autoToggle.addEventListener("change", async () => {
+      try {
+        await appUpdate.setAutoCheck({ enabled: autoToggle.checked });
+        toast(autoToggle.checked ? "Avvisi di aggiornamento attivati" : "Avvisi di aggiornamento disattivati", "success");
+      } catch (e) {
+        console.error(e);
+        toast("Impossibile salvare l'impostazione", "error");
+      }
+    });
+    updateSection.append(
+      versionLine,
+      el("div", { class: "form-row" },
+        el("button", {
+          type: "button", class: "btn", text: "Controlla aggiornamenti",
+          onClick: async () => {
+            try { await appUpdate.checkNow(); }
+            catch (e) { console.error(e); toast("Controllo non riuscito", "error"); }
+          },
+        }),
+      ),
+      el("label", { class: "field" }, autoToggle, " Avvisami delle nuove versioni"),
+    );
+    appUpdate.getInfo().then((info) => {
+      versionLine.textContent = `Versione attuale: ${info.versionName} (build ${info.versionCode})`;
+      autoToggle.checked = !!info.autoCheck;
+    }).catch((e) => {
+      console.error(e);
+      versionLine.textContent = "Versione attuale: non disponibile";
+    });
+  } else {
+    updateSection.append(
+      el("p", { class: "muted", text: "Il controllo aggiornamenti è disponibile nell'app Android." }),
+    );
+  }
+
   container.append(
     el("section", { class: "settings-section" },
       el("h3", { text: "Limiti giornalieri" }),
@@ -53,6 +97,8 @@ export async function mount(outlet) {
         el("button", { type: "button", class: "btn", text: "Importa backup", onClick: handleImport }),
       ),
     ),
+
+    updateSection,
 
     el("section", { class: "settings-section settings-section--danger" },
       el("h3", { text: "Zona pericolosa" }),
